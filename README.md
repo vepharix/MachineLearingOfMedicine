@@ -1,12 +1,33 @@
-# ICU 时序数据分析与住院结局预测
+# Forecasting hospital stays from ICU records
 
-本课程项目使用 [PhysioNet 2012](https://physionet.org/content/challenge-2012/1.0.0/) 的 12,000 次成人 ICU 住院记录，比较入院后前 6、12、24 和 48 小时的数据对预测院内死亡和住院时长的价值。另有一组探索性实验，根据首日的生理指标对患者进行聚类。
+**A model can predict individual stays relatively well and still underestimate demand for beds.** This study uses the first 48 hours of ICU records to compare those two objectives.
 
-ICU 里的各项检查没有统一的采样间隔。即使两名患者最近一次的检验结果相同，一人可能刚做过多次复查，另一人的结果则来自几小时前。因此，预测模型除了使用测量值，还保留了测量次数、距上次测量的时间和缺失标记。
+[Experiment and subgroup results](Experiments/06_remaining_length_of_stay/) · [Full study in Chinese](RESEARCH_REPORT.md) · [Input format](release/README.md)
 
-[研究报告](RESEARCH_REPORT.md)汇总了数据处理、模型比较和误差分析。所有结果均来自内部验证，尚未在其他医院或时间段的数据上验证。
+## One cohort, two objectives
 
-## 实验
+Of 12,000 [PhysioNet 2012](https://physionet.org/content/challenge-2012/1.0.0/) admissions, 11,828 had a valid hospital stay of at least two days. The target was time remaining in hospital after those first two days. Model selection used the validation set. These results are from the same 1,775 held-out admissions.
+
+| Selection criterion | Selected model | Mean absolute error per admission | Total bed-day bias |
+| --- | --- | ---: | ---: |
+| Smallest individual error | Gradient boosting | **6.68 days** | −25.60% |
+| Smallest absolute error in the total | Ridge with Duan’s smearing correction | 7.22 days | **−0.71%** |
+
+Both models predict log-transformed durations. The ridge estimate uses out-of-fold residuals to correct the conversion back to days. The two rows differ in both model and conversion, so the comparison cannot isolate the effect of the correction alone.
+
+The small overall bias hides a large error. Among the 223 admissions lasting at least 25 days, the corrected model still underestimated remaining bed-days by about **59%**. This retrospective course project has no external validation.
+
+## Reproduce the comparison
+
+Prepare the [input files](release/README.md) locally. From the repository root, use Python 3.11 or later in a virtual environment.
+
+```sh
+python -m pip install -r requirements.txt
+python Experiments/06_remaining_length_of_stay/run_experiment.py
+```
+
+<details>
+<summary>研究范围与其他实验 · Mortality, robustness and patient subgroups</summary>
 
 | 实验 | 主要比较 |
 | --- | --- |
@@ -17,57 +38,15 @@ ICU 里的各项检查没有统一的采样间隔。即使两名患者最近一�
 | [05 · 患者分型](Experiments/05_patient_phenotype_clustering/) | 基于首日生理指标的聚类结果在重复抽样下的稳定性 |
 | [06 · 剩余住院时长](Experiments/06_remaining_length_of_stay/) | 按个体预测误差和按总床日偏差选择模型的差异 |
 
-实验 06 从入院满 48 小时开始计算剩余住院时间。按个体平均绝对误差选出的梯度提升模型，在测试集上的平均绝对误差为 6.68 天，但低估了 25.6% 的总床日。按总床日偏差选出的校正岭回归模型将低估幅度缩小至 0.71%，个体平均绝对误差则增至 7.22 天。不过，在住院至少 25 天的患者中，后一个模型仍低估了约 59% 的总床日。
+[数据探索](EDA/REPORT.md)记录了各项检查的覆盖率和缺失情况。[相关性分析](EDA/CORRELATION_REPORT.md)比较了临床评分、住院时间和院内死亡之间的关系。
 
-## 数据
-
-原始记录和结局文件未包含在仓库中。运行前请按[字段说明](release/README.md)整理数据，并遵守数据集的使用条款。
-
-```text
-release/
-  README.md
-  outcomes.csv
-  icu_records/
-    <RecordID>.csv
-```
-
-[数据探索](EDA/REPORT.md)记录了变量覆盖率、缺失情况和异常值分布。[相关性分析](EDA/CORRELATION_REPORT.md)比较了临床评分、住院时间和院内死亡之间的关系。
-
-## 运行
-
-建议使用 Python 3.11 或更高版本。以下命令均在仓库根目录执行。
-
-**Windows PowerShell**
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
-
-**macOS / Linux**
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-安装依赖并运行探索性分析，结果保存在 `EDA/output/Distribution/`。
-
-```bash
-python -m pip install -r requirements.txt
-python EDA/eda.py
-```
-
-以下命令复现实验 06 的个体误差与总床日比较。
-
-```bash
-python Experiments/06_remaining_length_of_stay/run_experiment.py
-```
+</details>
 
 <details>
-<summary>相关性分析和六组实验的运行顺序</summary>
+<summary>完整运行顺序 · All experiment commands</summary>
 
-```bash
+```sh
+python EDA/eda.py
 python EDA/correlation_analysis.py
 python Experiments/01_length_of_stay_by_mortality/run_experiment.py
 python Experiments/02_mortality_prediction_baseline/run_experiment.py
@@ -85,8 +64,6 @@ python Experiments/06_remaining_length_of_stay/run_course_extension.py
 python Experiments/06_remaining_length_of_stay/analyze_plain_average_baseline.py
 ```
 
+Re-running the scripts updates the analysis outputs. Keep the input files in `release/`.
+
 </details>
-
-重新运行脚本会更新分析结果，保留 `release/` 下的原始文件。
-
-课程讲义和作业要求放在 `CourseMaterials/`，汇报安排见[演示提纲](PRESENTATION_PLAN.md)。
