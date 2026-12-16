@@ -1,16 +1,14 @@
-# MachineLearingOfMedicine
+# ICU 入院后的前 48 小时
 
-## ICU 前 48 小时数据探索
+病人进 ICU 两天了，还要在医院住多久？如果把每个人预计还要住的天数加起来，能不能估出这批病人总共还需要多少床日？
 
-这个项目分析 ICU 患者入院后前 48 小时的不规则临床时序数据，包含数据质量检查与 EDA、院内死亡预测及稳健性验证、住院时长与剩余床日回归，以及 24 小时患者表型聚类。
+我在[实验 06](Experiments/06_remaining_length_of_stay/) 里试了几种模型。按每位患者的平均绝对误差来选，梯度提升在验证集上表现最好。到了测试集上，平均每人差 6.68 天，所有人的预测值加起来却比实际总床日少了 **25.6%**。
 
-## 内容边界
+如果改按总床日的误差来选，经过校正的岭回归更合适。它在测试集上只低估了 0.71%，但平均每人的误差增到了 7.22 天。再把住院至少 25 天的患者单独拿出来看，这组人的总床日仍然被低估了约 59%。
 
-- `EDA/` 和后续的 `Experiments/` 属于个人项目，包括分析代码、实验记录和可复现结果。
-- `CourseMaterials/` 只用于保存课程教案、讲义或任务要求，不存放项目实现。
-- `release/README.md` 是数据字段说明，不是课程教案；原始数据文件不会上传到 GitHub。
+这组实验用的是 PhysioNet 2012 的 ICU 记录。我还比较了入院后第 6、12、24、48 小时做院内死亡预测的结果，还用第一天的生理指标做了患者聚类。各项实验的结果和局限都写在[研究报告](RESEARCH_REPORT.md)里。
 
-项目结论以本仓库中的代码和实验结果为准，不把课程材料中的示例直接作为项目实验结果。
+分析代码和结果放在 `EDA/` 和 `Experiments/` 里。`CourseMaterials/` 单独存放课程讲义和作业要求，文中的结果都来自本仓库的实验。
 
 ## 数据
 
@@ -47,13 +45,39 @@ release/
 
 ## 运行
 
-推荐使用 Python 3.11 或更高版本：
+只想看结果的话，可以直接读上面的报告。要自己跑一遍，先按[数据说明](release/README.md)整理好 `release/` 下的 CSV 文件。下面的命令都在仓库根目录执行，建议用 Python 3.11 或更高版本。
+
+**Windows PowerShell**
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+**macOS / Linux**
 
 ```bash
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+```
+
+接下来安装依赖，跑一次探索性分析，检查数据能否正常读入。汇总表和图会写到 `EDA/output/Distribution/`。
+
+```bash
+python -m pip install -r requirements.txt
 python EDA/eda.py
+```
+
+要复现开头的床日比较，运行下面这条命令。模型训练和后续分析的完整顺序列在下方。
+
+```bash
+python Experiments/06_remaining_length_of_stay/run_experiment.py
+```
+
+<details>
+<summary>相关性分析和六组实验的运行顺序</summary>
+
+```bash
 python EDA/correlation_analysis.py
 python Experiments/01_length_of_stay_by_mortality/run_experiment.py
 python Experiments/02_mortality_prediction_baseline/run_experiment.py
@@ -71,4 +95,6 @@ python Experiments/06_remaining_length_of_stay/run_course_extension.py
 python Experiments/06_remaining_length_of_stay/analyze_plain_average_baseline.py
 ```
 
-脚本只读取 `release/` 中的原始数据，不会修改它们。
+</details>
+
+脚本会重新生成分析结果，`release/` 下的原始文件保持不变。
